@@ -1,0 +1,6 @@
+systemd
+sshd
+init
+kthreadd
+bash
+zsh

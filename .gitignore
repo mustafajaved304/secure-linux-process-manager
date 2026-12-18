@@ -1,0 +1,6 @@
+logs/*.log
+logs/*.fifo
+logs/.spm.log.lock
+reports/*.txt
+__pycache__/
+*.pyc

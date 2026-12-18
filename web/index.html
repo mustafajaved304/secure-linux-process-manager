@@ -1,0 +1,1656 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Secure Linux Process Manager &amp; Threat Detector — Kali OS Companion</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      background-color: #090d16;
+      color: #e2e8f0;
+      font-family: 'Inter', system-ui, sans-serif;
+      background-image:
+        radial-gradient(circle at 12% 8%, rgba(34, 211, 238, 0.07), transparent 36%),
+        radial-gradient(circle at 88% 18%, rgba(59, 130, 246, 0.08), transparent 40%),
+        linear-gradient(to right, rgba(30, 41, 59, 0.24) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(30, 41, 59, 0.24) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+    }
+
+    code, pre, .font-mono {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b1120;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1e293b;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #334155;
+    }
+
+    @keyframes pulseCyan {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(34, 211, 238, 0.28); }
+      50% { box-shadow: 0 0 18px 2px rgba(34, 211, 238, 0.14); }
+    }
+    .pulse-cyan {
+      animation: pulseCyan 2.8s infinite;
+    }
+
+    @keyframes barEnter {
+      from { transform: scaleX(0.15); opacity: 0.45; }
+      to { transform: scaleX(1); opacity: 1; }
+    }
+    .gantt-block {
+      transform-origin: left center;
+      animation: barEnter 0.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen overflow-x-hidden antialiased selection:bg-cyan-500/30 selection:text-cyan-200">
+  <!-- Top Bar -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/90 bg-slate-950/85 backdrop-blur-xl">
+    <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+      <div class="flex items-center gap-3">
+        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-cyan-500/40 bg-cyan-500/10 text-cyan-400 pulse-cyan">
+          <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-sm font-bold tracking-tight text-white sm:text-base">
+              Secure Linux Process Manager &amp; Threat Detector
+            </h1>
+            <span class="rounded-full border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-0.5 font-mono text-[11px] font-medium text-cyan-300">
+              ~/secure-pm
+            </span>
+          </div>
+          <p class="font-mono text-xs text-slate-400">
+            Session: <span id="sessionUserHost" class="text-slate-200">mustafa@kali</span> &bull; OS Lab Companion
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <!-- Operator Role Selector -->
+        <label class="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900/90 px-3 py-1.5 text-xs">
+          <span class="text-slate-400">Operator:</span>
+          <select id="operatorSelect" class="rounded-lg bg-slate-800 px-2 py-1 font-mono text-xs font-medium text-cyan-300 focus:outline-none focus:ring-2 focus:ring-cyan-500">
+            <option value="mustafa" selected>mustafa (authorized)</option>
+            <option value="root">root (uid=0)</option>
+            <option value="guest_user">guest_user (unauthorized)</option>
+          </select>
+        </label>
+
+        <!-- Live Telemetry Toggle -->
+        <button id="toggleTelemetryBtn" type="button" class="inline-flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 font-mono text-xs font-medium text-emerald-300 transition hover:bg-emerald-500/20 focus:outline-none focus:ring-2 focus:ring-emerald-400">
+          <span id="telemetryDot" class="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span id="telemetryLabel">Live Telemetry: ON</span>
+        </button>
+
+        <!-- Scan Button -->
+        <button id="topScanBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-cyan-500 px-3.5 py-1.5 text-xs font-semibold text-slate-950 shadow-lg shadow-cyan-500/20 transition hover:bg-cyan-400 focus:outline-none focus:ring-2 focus:ring-cyan-300">
+          Run Threat Scan
+        </button>
+      </div>
+    </div>
+
+    <!-- Primary Tab Navigation -->
+    <nav aria-label="Dashboard modules" class="mx-auto flex max-w-7xl gap-1.5 overflow-x-auto px-4 pb-2.5 sm:px-6">
+      <button type="button" data-tab="monitor" class="tab-btn shrink-0 rounded-xl border border-cyan-500/50 bg-cyan-500/15 px-3.5 py-2 text-xs font-semibold text-cyan-200 transition">
+        1. Process Monitor &amp; Threat Rules
+      </button>
+      <button type="button" data-tab="control" class="tab-btn shrink-0 rounded-xl border border-transparent bg-slate-900/60 px-3.5 py-2 text-xs font-medium text-slate-400 transition hover:border-slate-700 hover:text-slate-200">
+        2. Secure Process Control
+      </button>
+      <button type="button" data-tab="scheduler" class="tab-btn shrink-0 rounded-xl border border-transparent bg-slate-900/60 px-3.5 py-2 text-xs font-medium text-slate-400 transition hover:border-slate-700 hover:text-slate-200">
+        3. CPU Scheduling (FCFS / RR)
+      </button>
+      <button type="button" data-tab="sync" class="tab-btn shrink-0 rounded-xl border border-transparent bg-slate-900/60 px-3.5 py-2 text-xs font-medium text-slate-400 transition hover:border-slate-700 hover:text-slate-200">
+        4. flock, IPC &amp; Audit Reports
+      </button>
+      <button type="button" data-tab="cli" class="tab-btn shrink-0 rounded-xl border border-transparent bg-slate-900/60 px-3.5 py-2 text-xs font-medium text-slate-400 transition hover:border-slate-700 hover:text-slate-200">
+        5. CLI Bridge &amp; Setup
+      </button>
+    </nav>
+  </header>
+
+  <!-- Toast Container (No alert()) -->
+  <div id="toastArea" class="pointer-events-none fixed bottom-4 right-4 z-50 flex max-w-md flex-col gap-2"></div>
+
+  <!-- Main Workspace -->
+  <main class="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
+    <!-- Summary KPI Strip -->
+    <section aria-label="System metrics" class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      <div class="rounded-2xl border border-slate-800/90 bg-slate-900/75 p-4">
+        <p class="font-mono text-[11px] uppercase tracking-wider text-slate-400">Processes</p>
+        <p id="kpiProcs" class="mt-1 font-mono text-2xl font-bold text-white">0</p>
+        <p class="mt-1 text-[11px] text-slate-500">/proc &amp; ps table</p>
+      </div>
+      <div class="rounded-2xl border border-slate-800/90 bg-slate-900/75 p-4">
+        <p class="font-mono text-[11px] uppercase tracking-wider text-slate-400">Flagged Threats</p>
+        <p id="kpiFlagged" class="mt-1 font-mono text-2xl font-bold text-rose-400">0</p>
+        <p class="mt-1 text-[11px] text-slate-500">6-rule scanner</p>
+      </div>
+      <div class="rounded-2xl border border-slate-800/90 bg-slate-900/75 p-4">
+        <p class="font-mono text-[11px] uppercase tracking-wider text-slate-400">Zombie / Stopped</p>
+        <p id="kpiSpecial" class="mt-1 font-mono text-2xl font-bold text-amber-400">0</p>
+        <p class="mt-1 text-[11px] text-slate-500">States Z, T, t</p>
+      </div>
+      <div class="rounded-2xl border border-slate-800/90 bg-slate-900/75 p-4">
+        <p class="font-mono text-[11px] uppercase tracking-wider text-slate-400">Peak CPU</p>
+        <p id="kpiPeakCpu" class="mt-1 font-mono text-2xl font-bold text-cyan-400">0.0%</p>
+        <p id="kpiCpuNote" class="mt-1 text-[11px] text-slate-500">Threshold: 75%</p>
+      </div>
+      <div class="rounded-2xl border border-slate-800/90 bg-slate-900/75 p-4">
+        <p class="font-mono text-[11px] uppercase tracking-wider text-slate-400">FIFO Alerts</p>
+        <p id="kpiFifo" class="mt-1 font-mono text-2xl font-bold text-blue-400">0</p>
+        <p class="mt-1 text-[11px] text-slate-500">logs/alerts.fifo</p>
+      </div>
+      <div class="rounded-2xl border border-slate-800/90 bg-slate-900/75 p-4">
+        <p class="font-mono text-[11px] uppercase tracking-wider text-slate-400">Audit Entries</p>
+        <p id="kpiLogs" class="mt-1 font-mono text-2xl font-bold text-emerald-400">0</p>
+        <p class="mt-1 text-[11px] text-slate-500">flock -x 200</p>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         TAB 1: PROCESS MONITOR, ANOMALY INJECTION & THREAT DETECTION ENGINE
+         =================================================================== -->
+    <section id="panel-monitor" class="tab-panel space-y-6">
+      <!-- Simulated Process Injection Bar -->
+      <div class="rounded-2xl border border-slate-800/90 bg-slate-900/75 p-4 sm:p-5">
+        <div class="flex flex-col justify-between gap-3 md:flex-row md:items-center">
+          <div>
+            <h2 class="text-sm font-bold uppercase tracking-wider text-cyan-300">Simulated Test Process Injection (Lab Sandbox)</h2>
+            <p class="text-xs text-slate-400">Inject realistic test processes to trigger threat rules live without touching host system binaries.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="injectCpuBtn" type="button" class="rounded-xl border border-rose-500/40 bg-rose-500/15 px-3 py-1.5 font-mono text-xs font-medium text-rose-200 transition hover:bg-rose-500/25">
+              + CPU Spike (92%)
+            </button>
+            <button id="injectTmpBtn" type="button" class="rounded-xl border border-amber-500/40 bg-amber-500/15 px-3 py-1.5 font-mono text-xs font-medium text-amber-200 transition hover:bg-amber-500/25">
+              + /tmp Script
+            </button>
+            <button id="injectZombieBtn" type="button" class="rounded-xl border border-purple-500/40 bg-purple-500/15 px-3 py-1.5 font-mono text-xs font-medium text-purple-200 transition hover:bg-purple-500/25">
+              + Zombie Child (Z)
+            </button>
+            <button id="injectBurstBtn" type="button" class="rounded-xl border border-blue-500/40 bg-blue-500/15 px-3 py-1.5 font-mono text-xs font-medium text-blue-200 transition hover:bg-blue-500/25">
+              + Child Burst (18 Kids)
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <!-- Process Table (8 Cols) -->
+        <div class="space-y-4 rounded-2xl border border-slate-800/90 bg-slate-900/75 p-4 sm:p-5 lg:col-span-8">
+          <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+            <div>
+              <h2 class="text-base font-bold text-white">Live Process Monitor</h2>
+              <p class="text-xs text-slate-400">Click a row to inspect <span class="font-mono text-cyan-300">/proc/PID</span> metadata in the side panel.</p>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" data-pfilter="all" class="pfilter-btn rounded-lg border border-cyan-500/40 bg-cyan-500/15 px-2.5 py-1 font-mono text-xs font-medium text-cyan-200">All</button>
+              <button type="button" data-pfilter="special" class="pfilter-btn rounded-lg border border-slate-700 bg-slate-800/70 px-2.5 py-1 font-mono text-xs text-slate-300 hover:border-amber-500/40 hover:text-amber-200">Special</button>
+              <button type="button" data-pfilter="zombie" class="pfilter-btn rounded-lg border border-slate-700 bg-slate-800/70 px-2.5 py-1 font-mono text-xs text-slate-300 hover:border-rose-500/40 hover:text-rose-200">Zombie (Z)</button>
+              <button type="button" data-pfilter="stopped" class="pfilter-btn rounded-lg border border-slate-700 bg-slate-800/70 px-2.5 py-1 font-mono text-xs text-slate-300 hover:border-amber-500/40 hover:text-amber-200">Stopped (T)</button>
+              <button type="button" data-pfilter="bg" class="pfilter-btn rounded-lg border border-slate-700 bg-slate-800/70 px-2.5 py-1 font-mono text-xs text-slate-300 hover:border-blue-500/40 hover:text-blue-200">BG</button>
+            </div>
+          </div>
+
+          <input id="procSearch" type="text" placeholder="Search PID, PPID, user, state, executable path, or command..." class="w-full rounded-xl border border-slate-800 bg-slate-950/90 px-3.5 py-2 font-mono text-xs text-slate-200 placeholder-slate-500 focus:border-cyan-500 focus:outline-none" />
+
+          <div class="overflow-x-auto rounded-xl border border-slate-800">
+            <table class="w-full text-left font-mono text-xs">
+              <thead class="border-b border-slate-800 bg-slate-950 text-[11px] uppercase text-slate-400">
+                <tr>
+                  <th class="px-3 py-2.5">PID</th>
+                  <th class="px-3 py-2.5">PPID</th>
+                  <th class="px-3 py-2.5">User</th>
+                  <th class="px-3 py-2.5">State</th>
+                  <th class="px-3 py-2.5">%CPU</th>
+                  <th class="px-3 py-2.5">%MEM</th>
+                  <th class="px-3 py-2.5">Kids</th>
+                  <th class="px-3 py-2.5">Status</th>
+                  <th class="px-3 py-2.5">Command</th>
+                </tr>
+              </thead>
+              <tbody id="procTableBody" class="divide-y divide-slate-800/70 bg-slate-950/40"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Right Side: Thresholds & /proc/PID Inspector (4 Cols) -->
+        <div class="space-y-6 lg:col-span-4">
+          <!-- Live Threshold Controls -->
+          <div class="space-y-3.5 rounded-2xl border border-slate-800/90 bg-slate-900/75 p-4 sm:p-5">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-sm font-bold text-white">Threat Thresholds</h3>
+                <p class="font-mono text-[11px] text-slate-400">config/thresholds.conf</p>
+              </div>
+              <button id="resetThreshBtn" type="button" class="rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1 font-mono text-[11px] text-slate-300 hover:bg-slate-700">
+                Reset
+              </button>
+            </div>
+
+            <div class="space-y-3 text-xs">
+              <div>
+                <div class="mb-1 flex justify-between font-mono">
+                  <span class="text-slate-300">CPU_THRESHOLD</span>
+                  <span id="lblCpuThresh" class="text-cyan-400">75%</span>
+                </div>
+                <input id="rngCpuThresh" type="range" min="15" max="99" value="75" class="w-full accent-cyan-400" />
+              </div>
+
+              <div>
+                <div class="mb-1 flex justify-between font-mono">
+                  <span class="text-slate-300">CPU_SAMPLES</span>
+                  <span id="lblCpuSamples" class="text-cyan-400">2</span>
+                </div>
+                <input id="rngCpuSamples" type="range" min="1" max="6" value="2" class="w-full accent-cyan-400" />
+              </div>
+
+              <div>
+                <div class="mb-1 flex justify-between font-mono">
+                  <span class="text-slate-300">MEM_THRESHOLD</span>
+                  <span id="lblMemThresh" class="text-cyan-400">50%</span>
+                </div>
+                <input id="rngMemThresh" type="range" min="10" max="95" value="50" class="w-full accent-cyan-400" />
+              </div>
+
+              <div>
+                <div class="mb-1 flex justify-between font-mono">
+                  <span class="text-slate-300">MAX_CHILDREN</span>
+                  <span id="lblMaxKids" class="text-cyan-400">15</span>
+                </div>
+                <input id="rngMaxKids" type="range" min="3" max="40" value="15" class="w-full accent-cyan-400" />
+              </div>
+
+              <div>
+                <div class="mb-1 flex justify-between font-mono">
+                  <span class="text-slate-300">REPEAT_THRESHOLD</span>
+                  <span id="lblRepeatThresh" class="text-cyan-400">3</span>
+                </div>
+                <input id="rngRepeatThresh" type="range" min="2" max="8" value="3" class="w-full accent-cyan-400" />
+              </div>
+            </div>
+
+            <button id="runScanActionBtn" type="button" class="w-full rounded-xl bg-cyan-500 px-4 py-2 text-xs font-bold text-slate-950 transition hover:bg-cyan-400">
+              Run Rule Scan &amp; Emit Alerts
+            </button>
+          </div>
+
+          <!-- /proc/PID Inspector Drawer/Panel -->
+          <div class="space-y-3 rounded-2xl border border-slate-800/90 bg-slate-900/75 p-4 sm:p-5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-white">/proc/PID Inspector</h3>
+              <span id="inspectorBadge" class="rounded-md bg-slate-800 px-2.5 py-0.5 font-mono text-xs text-cyan-300">PID —</span>
+            </div>
+            <div id="inspectorContent" class="space-y-1.5 rounded-xl border border-slate-800 bg-slate-950/90 p-3.5 font-mono text-xs text-slate-300"></div>
+            <button id="openInControlBtn" type="button" class="w-full rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-semibold text-white transition hover:border-cyan-500/40 hover:bg-slate-700">
+              Send PID to Process Control
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 6 Threat Detection Rules Cards -->
+      <div class="rounded-2xl border border-slate-800/90 bg-slate-900/75 p-4 sm:p-5">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-base font-bold text-white">6 Rule-Based Threat Detection Rules</h3>
+            <p class="text-xs text-slate-400">Findings are classified as <span class="font-semibold text-rose-400">Suspicious</span> or <span class="font-semibold text-amber-300">Needs Investigation</span>.</p>
+          </div>
+          <span class="rounded-full border border-slate-700 bg-slate-800 px-3 py-1 font-mono text-xs text-slate-300">lib/detect.sh</span>
+        </div>
+        <div id="rulesGrid" class="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         TAB 2: SECURE PROCESS CONTROL & ACCESS CONTROL
+         =================================================================== -->
+    <section id="panel-control" class="tab-panel hidden space-y-6">
+      <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <!-- Kill & Renice Control -->
+        <div class="space-y-4 rounded-2xl border border-slate-800/90 bg-slate-900/75 p-4 sm:p-5 lg:col-span-6">
+          <div>
+            <h2 class="text-base font-bold text-white">Confirmed Signal &amp; Nice Control</h2>
+            <p class="text-xs text-slate-400">Enforces <span class="font-mono text-cyan-300">authorized_users.list</span>, process ownership, <span class="font-mono text-rose-300">protected.list</span>, and explicit <span class="font-mono text-emerald-300">YES</span> confirmation.</p>
+          </div>
+
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label for="ctrlPidSelect" class="mb-1 block font-mono text-xs text-slate-300">Target PID</label>
+              <select id="ctrlPidSelect" class="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 font-mono text-xs text-white focus:border-cyan-500 focus:outline-none"></select>
+            </div>
+            <div>
+              <label for="ctrlSigSelect" class="mb-1 block font-mono text-xs text-slate-300">Signal</label>
+              <select id="ctrlSigSelect" class="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 font-mono text-xs text-white focus:border-cyan-500 focus:outline-none">
+                <option value="SIGTERM">SIGTERM (15)</option>
+                <option value="SIGKILL">SIGKILL (9)</option>
+              </select>
+            </div>
+          </div>
+
+          <button id="ctrlKillBtn" type="button" class="w-full rounded-xl border border-rose-500/40 bg-rose-500/15 px-4 py-2 text-xs font-semibold text-rose-200 transition hover:bg-rose-500/25 sm:w-auto">
+            Terminate Target Process
+          </button>
+
+          <hr class="border-slate-800" />
+
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label for="ctrlNiceVal" class="mb-1 block font-mono text-xs text-slate-300">Nice Value (-20 to 19)</label>
+              <input id="ctrlNiceVal" type="number" min="-20" max="19" value="10" class="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 font-mono text-xs text-white focus:border-cyan-500 focus:outline-none" />
+            </div>
+            <div class="flex items-end">
+              <button id="ctrlReniceBtn" type="button" class="w-full rounded-xl border border-cyan-500/40 bg-cyan-500/15 px-4 py-2 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25">
+                Update Priority (renice)
+              </button>
+            </div>
+          </div>
+
+          <div id="ctrlStatusBox" class="rounded-xl border border-slate-800 bg-slate-950/90 p-3.5 font-mono text-xs text-slate-300">
+            Select a PID and operator context to test access control and protected-process rules.
+          </div>
+        </div>
+
+        <!-- Whitelisted Program Launcher -->
+        <div class="space-y-4 rounded-2xl border border-slate-800/90 bg-slate-900/75 p-4 sm:p-5 lg:col-span-6">
+          <div>
+            <h2 class="text-base font-bold text-white">Whitelisted Program Execution</h2>
+            <p class="text-xs text-slate-400">Starts only binaries present in <span class="font-mono text-emerald-300">config/whitelist.list</span> using argument arrays (no <span class="font-mono text-rose-300">eval</span>).</p>
+          </div>
+
+          <div>
+            <label for="wlBinInput" class="mb-1 block font-mono text-xs text-slate-300">Binary Path</label>
+            <input id="wlBinInput" type="text" value="/usr/bin/sleep" class="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 font-mono text-xs text-white focus:border-cyan-500 focus:outline-none" />
+          </div>
+
+          <div>
+            <label for="wlArgsInput" class="mb-1 block font-mono text-xs text-slate-300">Arguments</label>
+            <input id="wlArgsInput" type="text" value="30" class="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 font-mono text-xs text-white focus:border-cyan-500 focus:outline-none" />
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <button id="wlStartBtn" type="button" class="rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-slate-950 transition hover:bg-emerald-400">
+              Start Whitelisted Binary
+            </button>
+            <button id="wlBlockTestBtn" type="button" class="rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 font-mono text-xs text-slate-300 transition hover:border-rose-500/40 hover:text-rose-200">
+              Test Blocked (/tmp/untrusted.sh)
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 gap-3 pt-2 sm:grid-cols-2">
+            <div class="rounded-xl border border-slate-800 bg-slate-950/80 p-3">
+              <p class="mb-2 font-mono text-[11px] font-semibold uppercase text-rose-400">protected.list</p>
+              <div id="protectedPills" class="flex flex-wrap gap-1.5"></div>
+            </div>
+            <div class="rounded-xl border border-slate-800 bg-slate-950/80 p-3">
+              <p class="mb-2 font-mono text-[11px] font-semibold uppercase text-emerald-400">whitelist.list</p>
+              <div id="whitelistPills" class="flex flex-wrap gap-1.5"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         TAB 3: CPU SCHEDULING SIMULATOR (FCFS & ROUND ROBIN)
+         =================================================================== -->
+    <section id="panel-scheduler" class="tab-panel hidden space-y-6">
+      <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <!-- Workload Controls (5 Cols) -->
+        <div class="space-y-4 rounded-2xl border border-slate-800/90 bg-slate-900/75 p-4 sm:p-5 lg:col-span-5">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-base font-bold text-white">CPU Scheduling Workload</h2>
+              <p class="text-xs text-slate-400">Edit arrival/burst times or adjust the Round Robin time quantum.</p>
+            </div>
+            <button id="addProcRowBtn" type="button" class="rounded-lg border border-cyan-500/40 bg-cyan-500/15 px-2.5 py-1 font-mono text-xs font-medium text-cyan-200 hover:bg-cyan-500/25">
+              + Add Row
+            </button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3 rounded-xl border border-slate-800 bg-slate-950/80 p-3">
+            <label class="flex items-center gap-2 font-mono text-xs text-slate-300">
+              <span>Quantum:</span>
+              <input id="quantumInput" type="number" min="1" max="12" value="2" class="w-16 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-center font-mono text-xs text-cyan-300 focus:border-cyan-500 focus:outline-none" />
+            </label>
+            <button id="recalcSchedBtn" type="button" class="ml-auto rounded-xl bg-cyan-500 px-4 py-1.5 text-xs font-bold text-slate-950 hover:bg-cyan-400">
+              Run Simulation
+            </button>
+          </div>
+
+          <div class="overflow-x-auto rounded-xl border border-slate-800">
+            <table class="w-full text-left font-mono text-xs">
+              <thead class="border-b border-slate-800 bg-slate-950 text-[11px] uppercase text-slate-400">
+                <tr>
+                  <th class="px-2.5 py-2">Proc</th>
+                  <th class="px-2.5 py-2">Arrival</th>
+                  <th class="px-2.5 py-2">Burst</th>
+                  <th class="px-2.5 py-2 text-right">Remove</th>
+                </tr>
+              </thead>
+              <tbody id="schedInputBody" class="divide-y divide-slate-800/70 bg-slate-950/50"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Gantt & Metrics Output (7 Cols) -->
+        <div class="space-y-6 lg:col-span-7">
+          <!-- FCFS -->
+          <div class="space-y-3 rounded-2xl border border-slate-800/90 bg-slate-900/75 p-4 sm:p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-sm font-bold text-white">First-Come, First-Served (FCFS)</h3>
+              <span id="fcfsStats" class="font-mono text-xs text-cyan-300"></span>
+            </div>
+            <div id="fcfsGanttBox" class="flex min-h-[46px] w-full overflow-x-auto rounded-xl border border-slate-800 bg-slate-950 p-1.5"></div>
+            <div class="overflow-x-auto rounded-xl border border-slate-800">
+              <table class="w-full text-left font-mono text-xs">
+                <thead class="border-b border-slate-800 bg-slate-950 text-[11px] uppercase text-slate-400">
+                  <tr>
+                    <th class="px-3 py-2">Proc</th>
+                    <th class="px-3 py-2">Arr</th>
+                    <th class="px-3 py-2">Burst</th>
+                    <th class="px-3 py-2">Start</th>
+                    <th class="px-3 py-2">End</th>
+                    <th class="px-3 py-2">Wait</th>
+                    <th class="px-3 py-2">TAT</th>
+                  </tr>
+                </thead>
+                <tbody id="fcfsResultBody" class="divide-y divide-slate-800/70 bg-slate-950/40"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Round Robin -->
+          <div class="space-y-3 rounded-2xl border border-slate-800/90 bg-slate-900/75 p-4 sm:p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 id="rrTitle" class="text-sm font-bold text-white">Round Robin (Quantum = 2)</h3>
+              <span id="rrStats" class="font-mono text-xs text-blue-300"></span>
+            </div>
+            <div id="rrGanttBox" class="flex min-h-[46px] w-full overflow-x-auto rounded-xl border border-slate-800 bg-slate-950 p-1.5"></div>
+            <div class="overflow-x-auto rounded-xl border border-slate-800">
+              <table class="w-full text-left font-mono text-xs">
+                <thead class="border-b border-slate-800 bg-slate-950 text-[11px] uppercase text-slate-400">
+                  <tr>
+                    <th class="px-3 py-2">Proc</th>
+                    <th class="px-3 py-2">Arr</th>
+                    <th class="px-3 py-2">Burst</th>
+                    <th class="px-3 py-2">Wait</th>
+                    <th class="px-3 py-2">TAT</th>
+                  </tr>
+                </thead>
+                <tbody id="rrResultBody" class="divide-y divide-slate-800/70 bg-slate-950/40"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         TAB 4: FLOCK SYNCHRONIZATION, MKFIFO IPC & AUDIT REPORTS
+         =================================================================== -->
+    <section id="panel-sync" class="tab-panel hidden space-y-6">
+      <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <!-- flock & mkfifo Panel (5 Cols) -->
+        <div class="space-y-4 rounded-2xl border border-slate-800/90 bg-slate-900/75 p-4 sm:p-5 lg:col-span-5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-white">flock &amp; mkfifo IPC</h2>
+              <p class="text-xs text-slate-400">Mutual exclusion on <span class="font-mono text-cyan-300">spm.log</span> and named-pipe alerts via <span class="font-mono text-blue-300">logs/alerts.fifo</span>.</p>
+            </div>
+            <span id="flockIndicator" class="rounded-md border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 font-mono text-[11px] text-emerald-300">flock: UNLOCKED</span>
+          </div>
+
+          <div class="flex gap-2">
+            <input id="fifoPayloadInput" type="text" value="ALERT: High CPU on PID 4812" placeholder="Named pipe alert message..." class="flex-1 rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 font-mono text-xs text-white focus:border-cyan-500 focus:outline-none" />
+            <button id="pushFifoBtn" type="button" class="rounded-xl bg-cyan-500 px-3.5 py-2 text-xs font-bold text-slate-950 hover:bg-cyan-400">
+              Send FIFO
+            </button>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <button id="drainFifoBtn" type="button" class="rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 font-mono text-xs font-medium text-emerald-300 hover:bg-emerald-500/25">
+              Read Next FIFO Message
+            </button>
+            <button id="simFlockContentionBtn" type="button" class="rounded-xl border border-blue-500/40 bg-blue-500/15 px-3 py-1.5 font-mono text-xs font-medium text-blue-300 hover:bg-blue-500/25">
+              Test 5 Concurrent flock Writers
+            </button>
+          </div>
+
+          <div class="rounded-xl border border-slate-800 bg-slate-950/90 p-3">
+            <p class="mb-2 font-mono text-[11px] uppercase text-slate-400">Pending alerts.fifo Queue</p>
+            <ul id="fifoQueueView" class="space-y-1.5 font-mono text-xs text-slate-300"></ul>
+          </div>
+        </div>
+
+        <!-- Live Audit Log & TXT/JSON Report Generator (7 Cols) -->
+        <div class="space-y-4 rounded-2xl border border-slate-800/90 bg-slate-900/75 p-4 sm:p-5 lg:col-span-7">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-white">Live Security Log &amp; Reports</h2>
+              <p class="font-mono text-xs text-slate-400">Export summary reports in TXT or JSON format.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button id="dlTxtBtn" type="button" class="rounded-xl bg-blue-500 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-blue-400">
+                Download .TXT Report
+              </button>
+              <button id="dlJsonBtn" type="button" class="rounded-xl border border-cyan-500/40 bg-cyan-500/15 px-3.5 py-1.5 font-mono text-xs font-semibold text-cyan-200 hover:bg-cyan-500/25">
+                Download .JSON Report
+              </button>
+              <button id="copyLogBtn" type="button" class="rounded-xl border border-slate-700 bg-slate-800 px-3 py-1.5 font-mono text-xs text-slate-200 hover:bg-slate-700">
+                Copy Log
+              </button>
+            </div>
+          </div>
+
+          <pre id="liveLogBox" class="h-64 overflow-y-auto rounded-xl border border-slate-800 bg-slate-950 p-3.5 font-mono text-[11px] leading-relaxed text-slate-300"></pre>
+
+          <div id="reportBox" class="rounded-xl border border-slate-800 bg-slate-950/90 p-3.5">
+            <p class="mb-1.5 font-mono text-[11px] font-semibold uppercase text-cyan-400">Live Report Snapshot</p>
+            <pre id="reportSnapshotPre" class="max-h-44 overflow-y-auto font-mono text-[11px] text-slate-300"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         TAB 5: KALI LINUX CLI BRIDGE & SETUP
+         =================================================================== -->
+    <section id="panel-cli" class="tab-panel hidden space-y-6">
+      <div class="rounded-2xl border border-slate-800/90 bg-slate-900/75 p-4 sm:p-5">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-white">Kali Linux CLI Bridge &amp; Local Hosting</h2>
+            <p class="text-xs text-slate-400">Copy these commands into your Kali terminal to serve this dashboard or run your <span class="font-mono text-cyan-300">~/secure-pm</span> modules and test suites.</p>
+          </div>
+          <button id="dlThresholdsBtn" type="button" class="rounded-xl bg-cyan-500 px-3.5 py-1.5 text-xs font-bold text-slate-950 hover:bg-cyan-400">
+            Download thresholds.conf
+          </button>
+        </div>
+
+        <div id="cliCardsGrid" class="grid grid-cols-1 gap-4 md:grid-cols-2"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Explicit Confirmation Modal (Replaces confirm()) -->
+  <div id="confirmDialog" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="w-full max-w-md space-y-4 rounded-2xl border border-slate-700 bg-slate-900 p-5 shadow-2xl">
+      <div>
+        <span class="rounded bg-amber-500/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-300">CONFIRMATION PROMPT</span>
+        <h3 id="confirmTitle" class="mt-1.5 text-base font-bold text-white">Confirm Action</h3>
+      </div>
+      <p id="confirmDesc" class="font-mono text-xs leading-relaxed text-slate-300"></p>
+      <div>
+        <label for="confirmWordInput" class="mb-1 block font-mono text-xs text-slate-400">Type <span class="font-bold text-emerald-300">YES</span> to confirm:</label>
+        <input id="confirmWordInput" type="text" autocomplete="off" placeholder="YES" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs uppercase text-white focus:border-cyan-500 focus:outline-none" />
+      </div>
+      <div class="flex justify-end gap-2">
+        <button id="confirmCancelBtn" type="button" class="rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-700">
+          Cancel
+        </button>
+        <button id="confirmProceedBtn" type="button" class="rounded-xl bg-rose-500 px-4 py-2 text-xs font-bold text-white hover:bg-rose-400">
+          Proceed
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const appState = {
+      activeTab: 'monitor',
+      procFilter: 'all',
+      search: '',
+      selectedPid: 4812,
+      telemetryOn: true,
+      operator: 'mustafa',
+      thresholds: {
+        CPU_THRESHOLD: 75,
+        CPU_SAMPLES: 2,
+        MEM_THRESHOLD: 50,
+        MAX_CHILDREN: 15,
+        REPEAT_THRESHOLD: 3
+      },
+      protectedList: ['systemd', 'sshd', 'init', 'kthreadd'],
+      whitelist: ['/usr/bin/sleep', '/bin/sleep', '/usr/bin/python3', '/usr/bin/stress-ng'],
+      authorizedUsers: ['mustafa', 'root'],
+      historyHits: { 4812: 2 },
+      processes: [
+        { pid: 1, ppid: 0, user: 'root', state: 'Ss', cpu: 0.1, mem: 0.4, children: 5, nice: 0, exe: '/lib/systemd/systemd', cmd: '/sbin/init', bg: true, cpuHits: 0 },
+        { pid: 2, ppid: 0, user: 'root', state: 'S', cpu: 0.0, mem: 0.0, children: 14, nice: 0, exe: '<kernel>', cmd: 'kthreadd', bg: true, cpuHits: 0 },
+        { pid: 618, ppid: 1, user: 'root', state: 'Ss', cpu: 0.2, mem: 0.6, children: 1, nice: 0, exe: '/usr/sbin/sshd', cmd: 'sshd: /usr/sbin/sshd -D', bg: true, cpuHits: 0 },
+        { pid: 1420, ppid: 618, user: 'mustafa', state: 'Ss', cpu: 0.3, mem: 0.9, children: 2, nice: 0, exe: '/usr/bin/zsh', cmd: '-zsh', bg: false, cpuHits: 0 },
+        { pid: 4812, ppid: 1420, user: 'mustafa', state: 'R', cpu: 86.5, mem: 11.4, children: 1, nice: 0, exe: '/tmp/.cache_svc/worker.sh', cmd: '/tmp/.cache_svc/worker.sh', bg: false, cpuHits: 2 },
+        { pid: 5044, ppid: 1420, user: 'mustafa', state: 'Z', cpu: 0.0, mem: 0.0, children: 0, nice: 0, exe: '<defunct>', cmd: '[child_job] <defunct>', bg: true, cpuHits: 0 },
+        { pid: 5198, ppid: 1420, user: 'mustafa', state: 'T', cpu: 0.0, mem: 1.8, children: 0, nice: 5, exe: '/usr/bin/python3', cmd: 'python3 paused_worker.py', bg: true, cpuHits: 0 },
+        { pid: 5410, ppid: 1420, user: 'mustafa', state: 'S', cpu: 2.4, mem: 54.8, children: 16, nice: 0, exe: '/usr/bin/python3 (deleted)', cmd: 'python3 spawner_loop.py', bg: true, cpuHits: 0 }
+      ],
+      workload: [
+        { pid: 'P1', arrival: 0, burst: 5 },
+        { pid: 'P2', arrival: 1, burst: 3 },
+        { pid: 'P3', arrival: 2, burst: 8 },
+        { pid: 'P4', arrival: 4, burst: 6 }
+      ],
+      fifoQueue: [],
+      logs: [],
+      pendingAction: null
+    };
+
+    const cliSnippets = [
+      {
+        title: '1. Serve Dashboard Locally on Kali',
+        desc: 'Host this HTML file on 127.0.0.1:8080 so you can view it in your Kali browser.',
+        cmd: 'mkdir -p ~/secure-pm/ui && cd ~/secure-pm/ui && python3 -m http.server 8080 --bind 127.0.0.1'
+      },
+      {
+        title: '2. Run Interactive Bash Menu (spm.sh)',
+        desc: 'Launch the terminal menu that coordinates monitoring, detection, control, IPC, and scheduling.',
+        cmd: 'chmod +x ~/secure-pm/spm.sh && ~/secure-pm/spm.sh'
+      },
+      {
+        title: '3. Execute Automated Test Suites',
+        desc: 'Run core and extended verification checks for /tmp paths, zombies, flock, access control, and mkfifo.',
+        cmd: 'chmod +x ~/secure-pm/tests/run_tests.sh ~/secure-pm/tests/run_extended_tests.sh && ~/secure-pm/tests/run_tests.sh'
+      },
+      {
+        title: '4. Generate Log Report in ~/secure-pm/reports',
+        desc: 'Aggregate alert counts and recent log lines into a timestamped report file.',
+        cmd: 'bash -c \'source ~/secure-pm/lib/logger.sh && generate_report\''
+      }
+    ];
+
+    function esc(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function toast(msg, type = 'info') {
+      const area = document.getElementById('toastArea');
+      const palette = {
+        info: 'border-cyan-500/40 bg-slate-900/95 text-cyan-200',
+        success: 'border-emerald-500/40 bg-slate-900/95 text-emerald-200',
+        warn: 'border-amber-500/40 bg-slate-900/95 text-amber-200',
+        error: 'border-rose-500/40 bg-slate-900/95 text-rose-200'
+      };
+      const div = document.createElement('div');
+      div.className = `pointer-events-auto rounded-xl border px-4 py-3 font-mono text-xs shadow-xl backdrop-blur transition ${palette[type] || palette.info}`;
+      div.textContent = msg;
+      area.appendChild(div);
+      setTimeout(() => {
+        div.style.opacity = '0';
+        setTimeout(() => div.remove(), 220);
+      }, 3200);
+    }
+
+    function addLog(level, mod, msg) {
+      const ts = new Date().toISOString().replace('T', ' ').slice(0, 19);
+      const line = `${ts} | ${level.padEnd(7, ' ')} | ${mod.padEnd(10, ' ')} | user=${appState.operator} | ${msg}`;
+      appState.logs.push(line);
+
+      const badge = document.getElementById('flockIndicator');
+      if (badge) {
+        badge.textContent = 'flock -x 200: LOCKED';
+        badge.className = 'rounded-md border border-amber-500/40 bg-amber-500/20 px-2.5 py-1 font-mono text-[11px] text-amber-300';
+        setTimeout(() => {
+          badge.textContent = 'flock: UNLOCKED';
+          badge.className = 'rounded-md border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 font-mono text-[11px] text-emerald-300';
+        }, 500);
+      }
+
+      renderLogsAndReport();
+      renderKpis();
+    }
+
+    function pushFifo(msg) {
+      if (!msg || !msg.trim()) return;
+      appState.fifoQueue.push(`${new Date().toLocaleTimeString()} | ${msg.trim()}`);
+      renderFifo();
+      renderKpis();
+    }
+
+    function evaluateRules(proc, commitHistory = false) {
+      const t = appState.thresholds;
+      const reasons = [];
+      let severity = null;
+
+      // Rule 1: High CPU across consecutive samples
+      if (proc.cpu >= t.CPU_THRESHOLD && proc.cpuHits >= Math.max(1, t.CPU_SAMPLES - 1)) {
+        reasons.push(`High CPU (${proc.cpu.toFixed(1)}% >= ${t.CPU_THRESHOLD}% across ${t.CPU_SAMPLES} samples)`);
+        severity = 'Suspicious';
+      } else if (proc.cpu >= t.CPU_THRESHOLD) {
+        reasons.push(`High CPU single sample (${proc.cpu.toFixed(1)}% >= ${t.CPU_THRESHOLD}%)`);
+        severity = severity || 'Needs Investigation';
+      }
+
+      // Rule 2: High memory usage
+      if (proc.mem >= t.MEM_THRESHOLD) {
+        reasons.push(`High memory (${proc.mem.toFixed(1)}% >= ${t.MEM_THRESHOLD}%)`);
+        severity = 'Suspicious';
+      }
+
+      // Rule 3: Suspicious or deleted executable path
+      const exe = proc.exe || '';
+      if (exe.includes('(deleted)')) {
+        reasons.push(`Deleted executable (${exe})`);
+        severity = 'Suspicious';
+      } else if (exe.startsWith('/tmp/') || exe.startsWith('/dev/shm/')) {
+        reasons.push(`Temp/shm executable (${exe})`);
+        severity = 'Suspicious';
+      } else if (/\/\./.test(exe)) {
+        reasons.push(`Hidden path component (${exe})`);
+        severity = 'Suspicious';
+      }
+
+      // Rule 4: Zombie process (Z)
+      if (proc.state.startsWith('Z')) {
+        reasons.push('Zombie process (state Z)');
+        severity = severity || 'Needs Investigation';
+      }
+
+      // Rule 5: Excessive child processes
+      if (proc.children >= t.MAX_CHILDREN) {
+        reasons.push(`Excessive children (${proc.children} >= ${t.MAX_CHILDREN})`);
+        severity = 'Suspicious';
+      }
+
+      // Rule 6: Repeated suspicious behaviour in history
+      const prev = appState.historyHits[proc.pid] || 0;
+      const nextCount = commitHistory && reasons.length > 0 ? prev + 1 : prev;
+      if (commitHistory && reasons.length > 0) {
+        appState.historyHits[proc.pid] = nextCount;
+      }
+      if (nextCount >= t.REPEAT_THRESHOLD) {
+        reasons.push(`Repeated history flags (${nextCount}x >= ${t.REPEAT_THRESHOLD}x)`);
+        severity = 'Suspicious';
+      }
+
+      return {
+        flagged: reasons.length > 0,
+        severity: severity || 'Clean',
+        reasons,
+        historyCount: nextCount
+      };
+    }
+
+    function runScan() {
+      let count = 0;
+      appState.processes.forEach((p) => {
+        const res = evaluateRules(p, true);
+        if (res.flagged) {
+          count++;
+          addLog('ALERT', 'DETECT', `level=${res.severity} pid=${p.pid} cmd=${p.cmd} reasons=${res.reasons.join('; ')}`);
+          pushFifo(`[${res.severity}] PID ${p.pid} (${p.cmd}): ${res.reasons[0]}`);
+        }
+      });
+      if (count === 0) {
+        addLog('INFO', 'DETECT', 'Scan complete: 0 processes triggered rules.');
+        toast('Scan complete: no rule matches.', 'success');
+      } else {
+        toast(`Threat scan flagged ${count} process(es).`, 'warn');
+      }
+      renderAll();
+    }
+
+    function injectTestProcess(kind) {
+      const nextPid = Math.max(6000, ...appState.processes.map((p) => p.pid)) + Math.floor(Math.random() * 25 + 1);
+      if (kind === 'cpu') {
+        appState.processes.push({
+          pid: nextPid, ppid: 1420, user: 'mustafa', state: 'R', cpu: 92.4, mem: 7.5,
+          children: 0, nice: 0, exe: '/usr/bin/stress-ng', cmd: 'stress-ng --cpu 1 --timeout 30s', bg: true, cpuHits: 2
+        });
+        toast(`Injected CPU spike process PID ${nextPid} (92.4%).`, 'warn');
+        addLog('INFO', 'TEST', `Injected CPU stress test PID=${nextPid}`);
+      } else if (kind === 'tmp') {
+        appState.processes.push({
+          pid: nextPid, ppid: 1420, user: 'mustafa', state: 'S', cpu: 1.5, mem: 2.1,
+          children: 0, nice: 0, exe: `/tmp/spm_test_${nextPid}.sh`, cmd: `/tmp/spm_test_${nextPid}.sh`, bg: true, cpuHits: 0
+        });
+        toast(`Injected /tmp script PID ${nextPid}.`, 'warn');
+        addLog('INFO', 'TEST', `Injected /tmp executable test PID=${nextPid}`);
+      } else if (kind === 'zombie') {
+        appState.processes.push({
+          pid: nextPid, ppid: 1420, user: 'mustafa', state: 'Z', cpu: 0.0, mem: 0.0,
+          children: 0, nice: 0, exe: '<defunct>', cmd: `[zombie_${nextPid}] <defunct>`, bg: true, cpuHits: 0
+        });
+        toast(`Injected Zombie process PID ${nextPid} (state Z).`, 'warn');
+        addLog('INFO', 'TEST', `Injected zombie process PID=${nextPid}`);
+      } else if (kind === 'burst') {
+        appState.processes.push({
+          pid: nextPid, ppid: 1420, user: 'mustafa', state: 'S', cpu: 6.2, mem: 8.4,
+          children: 18, nice: 0, exe: '/usr/bin/python3', cmd: 'python3 worker_pool.py --spawns 18', bg: true, cpuHits: 0
+        });
+        toast(`Injected child-burst process PID ${nextPid} (18 children).`, 'warn');
+        addLog('INFO', 'TEST', `Injected child burst process PID=${nextPid} (18 children)`);
+      }
+      appState.selectedPid = nextPid;
+      renderAll();
+    }
+
+    function getStateBadge(proc) {
+      if (proc.state.startsWith('Z')) return { text: 'ZOMBIE', cls: 'border-rose-500/40 bg-rose-500/15 text-rose-300' };
+      if (proc.state.startsWith('T') || proc.state.startsWith('t')) return { text: 'STOPPED', cls: 'border-amber-500/40 bg-amber-500/15 text-amber-300' };
+      if (proc.bg) return { text: 'BG', cls: 'border-blue-500/40 bg-blue-500/15 text-blue-300' };
+      return { text: 'FG', cls: 'border-slate-700 bg-slate-800 text-slate-300' };
+    }
+
+    function renderProcessTable() {
+      const tbody = document.getElementById('procTableBody');
+      if (!tbody) return;
+      const q = appState.search.trim().toLowerCase();
+
+      const list = appState.processes.filter((p) => {
+        const isZombie = p.state.startsWith('Z');
+        const isStopped = p.state.startsWith('T') || p.state.startsWith('t');
+        const isSpecial = isZombie || isStopped || p.bg;
+
+        if (appState.procFilter === 'special' && !isSpecial) return false;
+        if (appState.procFilter === 'zombie' && !isZombie) return false;
+        if (appState.procFilter === 'stopped' && !isStopped) return false;
+        if (appState.procFilter === 'bg' && !p.bg) return false;
+
+        if (!q) return true;
+        return (
+          String(p.pid).includes(q) ||
+          String(p.ppid).includes(q) ||
+          p.user.toLowerCase().includes(q) ||
+          p.state.toLowerCase().includes(q) ||
+          p.exe.toLowerCase().includes(q) ||
+          p.cmd.toLowerCase().includes(q)
+        );
+      });
+
+      if (list.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="9" class="px-4 py-6 text-center text-slate-500">No matching processes.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = list.map((p) => {
+        const ev = evaluateRules(p, false);
+        const st = getStateBadge(p);
+        const selected = p.pid === appState.selectedPid;
+        const rowCls = selected ? 'bg-cyan-500/10' : ev.flagged ? 'bg-rose-950/15 hover:bg-rose-950/25' : 'hover:bg-slate-900/75';
+
+        const statusCell = ev.flagged
+          ? `<span class="rounded border px-2 py-0.5 text-[10px] font-semibold ${ev.severity === 'Suspicious' ? 'border-rose-500/50 bg-rose-500/20 text-rose-200' : 'border-amber-500/50 bg-amber-500/20 text-amber-200'}">${esc(ev.severity)}</span>`
+          : `<span class="rounded border px-2 py-0.5 text-[10px] ${st.cls}">${st.text}</span>`;
+
+        return `
+          <tr data-pid="${p.pid}" class="proc-row cursor-pointer transition ${rowCls}">
+            <td class="px-3 py-2.5 font-semibold text-cyan-300">${p.pid}</td>
+            <td class="px-3 py-2.5 text-slate-400">${p.ppid}</td>
+            <td class="px-3 py-2.5 text-slate-200">${esc(p.user)}</td>
+            <td class="px-3 py-2.5 text-slate-200">${esc(p.state)}</td>
+            <td class="px-3 py-2.5 ${p.cpu >= appState.thresholds.CPU_THRESHOLD ? 'font-bold text-rose-400' : 'text-slate-200'}">${p.cpu.toFixed(1)}%</td>
+            <td class="px-3 py-2.5 ${p.mem >= appState.thresholds.MEM_THRESHOLD ? 'font-bold text-rose-400' : 'text-slate-200'}">${p.mem.toFixed(1)}%</td>
+            <td class="px-3 py-2.5 text-slate-300">${p.children}</td>
+            <td class="px-3 py-2.5">${statusCell}</td>
+            <td class="max-w-xs truncate px-3 py-2.5 text-slate-200" title="${esc(p.cmd)}">${esc(p.cmd)}</td>
+          </tr>
+        `;
+      }).join('');
+
+      tbody.querySelectorAll('.proc-row').forEach((tr) => {
+        tr.addEventListener('click', () => {
+          appState.selectedPid = Number(tr.dataset.pid);
+          renderProcessTable();
+          renderInspector();
+          syncControlSelect();
+        });
+      });
+    }
+
+    function renderInspector() {
+      const proc = appState.processes.find((p) => p.pid === appState.selectedPid) || appState.processes[0];
+      const badge = document.getElementById('inspectorBadge');
+      const box = document.getElementById('inspectorContent');
+      if (!proc || !badge || !box) return;
+      appState.selectedPid = proc.pid;
+      badge.textContent = `PID ${proc.pid}`;
+
+      const ev = evaluateRules(proc, false);
+      const isProt = appState.protectedList.some((name) => proc.cmd.includes(name));
+
+      box.innerHTML = `
+        <div><span class="text-slate-500">Cmd      :</span> <span class="text-white">${esc(proc.cmd)}</span></div>
+        <div><span class="text-slate-500">PPID/User:</span> <span class="text-slate-200">${proc.ppid} / ${esc(proc.user)} (nice=${proc.nice})</span></div>
+        <div><span class="text-slate-500">State/Kids:</span> <span class="text-slate-200">${esc(proc.state)} / ${proc.children}</span></div>
+        <div><span class="text-slate-500">/proc/${proc.pid}/exe:</span> <span class="text-cyan-300">${esc(proc.exe)}</span></div>
+        <div><span class="text-slate-500">Protected:</span> <span class="${isProt ? 'font-semibold text-rose-400' : 'text-emerald-400'}">${isProt ? 'YES' : 'No'}</span></div>
+        <div class="border-t border-slate-800 pt-1.5">
+          <span class="text-slate-500">Detection:</span>
+          ${ev.flagged
+            ? `<span class="font-semibold text-rose-300">${esc(ev.severity)}</span> — <span class="text-amber-200">${esc(ev.reasons.join(' • '))}</span>`
+            : `<span class="text-emerald-400">Clean</span>`}
+        </div>
+      `;
+    }
+
+    function renderRulesGrid() {
+      const grid = document.getElementById('rulesGrid');
+      if (!grid) return;
+      const t = appState.thresholds;
+      const defs = [
+        { title: '1. High CPU Usage', tag: 'cpu', text: `>= ${t.CPU_THRESHOLD}% across ${t.CPU_SAMPLES} consecutive samples.` },
+        { title: '2. High Memory Usage', tag: 'mem', text: `Memory share >= ${t.MEM_THRESHOLD}%.` },
+        { title: '3. Suspicious / Deleted Path', tag: 'exe', text: '/tmp, /dev/shm, hidden dir, or (deleted) binary.' },
+        { title: '4. Zombie Process', tag: 'z', text: 'Process in state Z awaiting parent reap.' },
+        { title: '5. Excessive Child Processes', tag: 'kids', text: `Child process count >= ${t.MAX_CHILDREN}.` },
+        { title: '6. Repeated History Flags', tag: 'rep', text: `Flagged >= ${t.REPEAT_THRESHOLD} times across scans.` }
+      ];
+
+      grid.innerHTML = defs.map((d) => {
+        const hits = appState.processes.filter((p) => {
+          const ev = evaluateRules(p, false);
+          return ev.reasons.some((r) => {
+            if (d.tag === 'cpu') return r.includes('CPU');
+            if (d.tag === 'mem') return r.includes('memory');
+            if (d.tag === 'exe') return r.includes('executable') || r.includes('Temp/shm') || r.includes('Hidden');
+            if (d.tag === 'z') return r.includes('Zombie');
+            if (d.tag === 'kids') return r.includes('children');
+            if (d.tag === 'rep') return r.includes('Repeated');
+            return false;
+          });
+        });
+        const bCls = hits.length > 0 ? 'border-rose-500/40 bg-rose-500/15 text-rose-300' : 'border-slate-700 bg-slate-800 text-slate-400';
+        return `
+          <div class="rounded-xl border border-slate-800 bg-slate-950/85 p-3.5">
+            <div class="flex items-center justify-between gap-2">
+              <h4 class="text-xs font-bold text-white">${esc(d.title)}</h4>
+              <span class="rounded-full border px-2 py-0.5 font-mono text-[10px] ${bCls}">${hits.length} hit${hits.length === 1 ? '' : 's'}</span>
+            </div>
+            <p class="mt-1.5 text-xs text-slate-400">${esc(d.text)}</p>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function syncControlSelect() {
+      const sel = document.getElementById('ctrlPidSelect');
+      if (!sel) return;
+      sel.innerHTML = appState.processes
+        .map((p) => `<option value="${p.pid}" ${p.pid === appState.selectedPid ? 'selected' : ''}>PID ${p.pid} — ${esc(p.cmd.slice(0, 30))} (${esc(p.user)})</option>`)
+        .join('');
+    }
+
+    function authorizeAction(proc) {
+      if (!proc) return { allowed: false, reason: 'Target process not found.' };
+      if (appState.protectedList.some((name) => proc.cmd.includes(name))) {
+        return { allowed: false, reason: `Blocked: PID ${proc.pid} matches protected.list.` };
+      }
+      if (appState.operator === 'root') {
+        return { allowed: true, reason: 'Authorized via root operator.' };
+      }
+      if (!appState.authorizedUsers.includes(appState.operator)) {
+        return { allowed: false, reason: `Denied: '${appState.operator}' is not in authorized_users.list.` };
+      }
+      if (proc.user !== appState.operator) {
+        return { allowed: false, reason: `Denied: PID ${proc.pid} belongs to '${proc.user}', not '${appState.operator}'.` };
+      }
+      return { allowed: true, reason: `Authorized: '${appState.operator}' owns PID ${proc.pid}.` };
+    }
+
+    function promptYes(title, desc, callback) {
+      appState.pendingAction = callback;
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmDesc').textContent = desc;
+      const inp = document.getElementById('confirmWordInput');
+      inp.value = '';
+      const dlg = document.getElementById('confirmDialog');
+      dlg.classList.remove('hidden');
+      dlg.classList.add('flex');
+      inp.focus();
+    }
+
+    function closePrompt() {
+      appState.pendingAction = null;
+      const dlg = document.getElementById('confirmDialog');
+      dlg.classList.add('hidden');
+      dlg.classList.remove('flex');
+    }
+
+    function runFcfsCalc(rows) {
+      const sorted = [...rows].sort((a, b) => a.arrival - b.arrival);
+      let t = 0;
+      let sumW = 0;
+      let sumT = 0;
+      const out = [];
+      const gantt = [];
+      sorted.forEach((p) => {
+        if (t < p.arrival) {
+          gantt.push({ label: 'IDLE', start: t, end: p.arrival, idle: true });
+          t = p.arrival;
+        }
+        const start = t;
+        const end = start + p.burst;
+        const wait = start - p.arrival;
+        const tat = end - p.arrival;
+        sumW += wait;
+        sumT += tat;
+        t = end;
+        out.push({ pid: p.pid, arrival: p.arrival, burst: p.burst, start, end, wait, tat });
+        gantt.push({ label: p.pid, start, end, idle: false });
+      });
+      const n = Math.max(1, out.length);
+      return { rows: out, gantt, avgWait: (sumW / n).toFixed(2), avgTat: (sumT / n).toFixed(2) };
+    }
+
+    function runRrCalc(rows, q) {
+      const quantum = Math.max(1, Number(q) || 2);
+      const list = rows.map((r) => ({ ...r, rem: r.burst, done: 0 }));
+      let t = 0;
+      let finished = 0;
+      const gantt = [];
+      while (finished < list.length) {
+        let step = false;
+        for (let i = 0; i < list.length; i++) {
+          if (list[i].rem > 0 && list[i].arrival <= t) {
+            step = true;
+            const start = t;
+            const slice = Math.min(quantum, list[i].rem);
+            const end = start + slice;
+            list[i].rem -= slice;
+            t = end;
+            gantt.push({ label: list[i].pid, start, end, idle: false });
+            if (list[i].rem === 0) {
+              list[i].done = end;
+              finished++;
+            }
+          }
+        }
+        if (!step) {
+          const nextArr = Math.min(...list.filter((x) => x.rem > 0).map((x) => x.arrival));
+          if (Number.isFinite(nextArr) && nextArr > t) {
+            gantt.push({ label: 'IDLE', start: t, end: nextArr, idle: true });
+            t = nextArr;
+          } else {
+            break;
+          }
+        }
+      }
+      let sumW = 0;
+      let sumT = 0;
+      const out = list.map((it) => {
+        const tat = it.done - it.arrival;
+        const wait = tat - it.burst;
+        sumW += wait;
+        sumT += tat;
+        return { pid: it.pid, arrival: it.arrival, burst: it.burst, wait, tat };
+      });
+      const n = Math.max(1, out.length);
+      return { rows: out, gantt, avgWait: (sumW / n).toFixed(2), avgTat: (sumT / n).toFixed(2) };
+    }
+
+    function drawGantt(elId, segments) {
+      const el = document.getElementById(elId);
+      if (!el) return;
+      const maxEnd = Math.max(1, ...segments.map((s) => s.end));
+      const colors = ['bg-cyan-500/80 text-slate-950', 'bg-blue-500/80 text-white', 'bg-emerald-500/80 text-slate-950', 'bg-indigo-500/80 text-white'];
+      el.innerHTML = segments.map((s, idx) => {
+        const w = Math.max(8, ((s.end - s.start) / maxEnd) * 100);
+        const cls = s.idle ? 'border border-dashed border-slate-600 bg-slate-800 text-slate-400' : colors[idx % colors.length];
+        return `
+          <div class="gantt-block mr-1 flex shrink-0 flex-col justify-between rounded-lg px-2 py-1 font-mono text-[10px] font-bold ${cls}" style="width: ${w}%; min-width: 54px;">
+            <span class="truncate">${esc(s.label)}</span>
+            <span class="text-[9px] opacity-85">${s.start}-${s.end}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderSchedulerTab() {
+      const inBody = document.getElementById('schedInputBody');
+      if (inBody) {
+        inBody.innerHTML = appState.workload.map((row, idx) => `
+          <tr>
+            <td class="px-2.5 py-2 font-bold text-cyan-300">${esc(row.pid)}</td>
+            <td class="px-2.5 py-2"><input type="number" min="0" max="50" data-i="${idx}" data-f="arrival" value="${row.arrival}" class="wl-edit w-16 rounded border border-slate-700 bg-slate-900 px-1.5 py-1 text-white" /></td>
+            <td class="px-2.5 py-2"><input type="number" min="1" max="50" data-i="${idx}" data-f="burst" value="${row.burst}" class="wl-edit w-16 rounded border border-slate-700 bg-slate-900 px-1.5 py-1 text-white" /></td>
+            <td class="px-2.5 py-2 text-right"><button type="button" data-del="${idx}" class="wl-del rounded px-2 py-1 text-rose-400 hover:bg-rose-500/15">✕</button></td>
+          </tr>
+        `).join('');
+
+        inBody.querySelectorAll('.wl-edit').forEach((el) => {
+          el.addEventListener('change', () => {
+            const i = Number(el.dataset.i);
+            const f = el.dataset.f;
+            appState.workload[i][f] = Math.max(f === 'burst' ? 1 : 0, Number(el.value) || 0);
+            renderSchedulerTab();
+          });
+        });
+
+        inBody.querySelectorAll('.wl-del').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            if (appState.workload.length <= 1) {
+              toast('Keep at least one process in the workload.', 'warn');
+              return;
+            }
+            appState.workload.splice(Number(btn.dataset.del), 1);
+            renderSchedulerTab();
+          });
+        });
+      }
+
+      const q = Math.max(1, Number(document.getElementById('quantumInput')?.value) || 2);
+      document.getElementById('rrTitle').textContent = `Round Robin (Quantum = ${q})`;
+
+      const fcfs = runFcfsCalc(appState.workload);
+      const rr = runRrCalc(appState.workload, q);
+
+      document.getElementById('fcfsStats').textContent = `Avg Wait: ${fcfs.avgWait} | Avg TAT: ${fcfs.avgTat}`;
+      document.getElementById('rrStats').textContent = `Avg Wait: ${rr.avgWait} | Avg TAT: ${rr.avgTat}`;
+
+      drawGantt('fcfsGanttBox', fcfs.gantt);
+      drawGantt('rrGanttBox', rr.gantt);
+
+      document.getElementById('fcfsResultBody').innerHTML = fcfs.rows.map((r) => `
+        <tr>
+          <td class="px-3 py-2 font-bold text-cyan-300">${esc(r.pid)}</td>
+          <td class="px-3 py-2">${r.arrival}</td>
+          <td class="px-3 py-2">${r.burst}</td>
+          <td class="px-3 py-2">${r.start}</td>
+          <td class="px-3 py-2">${r.end}</td>
+          <td class="px-3 py-2 text-amber-300">${r.wait}</td>
+          <td class="px-3 py-2 text-emerald-300">${r.tat}</td>
+        </tr>
+      `).join('');
+
+      document.getElementById('rrResultBody').innerHTML = rr.rows.map((r) => `
+        <tr>
+          <td class="px-3 py-2 font-bold text-blue-300">${esc(r.pid)}</td>
+          <td class="px-3 py-2">${r.arrival}</td>
+          <td class="px-3 py-2">${r.burst}</td>
+          <td class="px-3 py-2 text-amber-300">${r.wait}</td>
+          <td class="px-3 py-2 text-emerald-300">${r.tat}</td>
+        </tr>
+      `).join('');
+    }
+
+    function renderFifo() {
+      const ul = document.getElementById('fifoQueueView');
+      if (!ul) return;
+      if (appState.fifoQueue.length === 0) {
+        ul.innerHTML = '<li class="text-slate-500">Named pipe queue is empty.</li>';
+        return;
+      }
+      ul.innerHTML = appState.fifoQueue.map((m, i) => `
+        <li class="flex items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5">
+          <span class="truncate">${esc(m)}</span>
+          <span class="shrink-0 text-[10px] text-cyan-400">#${i + 1}</span>
+        </li>
+      `).join('');
+    }
+
+    function buildTxtReport() {
+      const alerts = appState.logs.filter((l) => l.includes('ALERT'));
+      const susp = alerts.filter((l) => l.includes('Suspicious')).length;
+      const inv = alerts.filter((l) => l.includes('Needs Investigation')).length;
+      return [
+        '============================================================',
+        'Secure Linux Process Manager - Security & Activity Report',
+        `Generated : ${new Date().toISOString().replace('T', ' ').slice(0, 19)}`,
+        `Operator  : ${appState.operator}@kali`,
+        '============================================================',
+        '',
+        '[Alert Summary]',
+        `  Total Alerts        : ${alerts.length}`,
+        `  Suspicious          : ${susp}`,
+        `  Needs Investigation  : ${inv}`,
+        '',
+        '[Recent Audit Log]',
+        ...appState.logs.slice(-20)
+      ].join('\n');
+    }
+
+    function buildJsonReport() {
+      const alerts = appState.logs.filter((l) => l.includes('ALERT'));
+      return JSON.stringify({
+        generated_at: new Date().toISOString(),
+        operator: `${appState.operator}@kali`,
+        thresholds: appState.thresholds,
+        summary: {
+          processes_monitored: appState.processes.length,
+          total_alerts: alerts.length,
+          suspicious: alerts.filter((l) => l.includes('Suspicious')).length,
+          needs_investigation: alerts.filter((l) => l.includes('Needs Investigation')).length,
+          fifo_queued: appState.fifoQueue.length
+        },
+        recent_logs: appState.logs.slice(-25)
+      }, null, 2);
+    }
+
+    function renderLogsAndReport() {
+      const logBox = document.getElementById('liveLogBox');
+      const repPre = document.getElementById('reportSnapshotPre');
+      if (logBox) {
+        logBox.textContent = appState.logs.join('\n');
+        logBox.scrollTop = logBox.scrollHeight;
+      }
+      if (repPre) {
+        repPre.textContent = buildTxtReport();
+      }
+    }
+
+    function renderControlLists() {
+      const pDiv = document.getElementById('protectedPills');
+      const wDiv = document.getElementById('whitelistPills');
+      if (pDiv) {
+        pDiv.innerHTML = appState.protectedList.map((x) => `<span class="rounded border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 font-mono text-[11px] text-rose-300">${esc(x)}</span>`).join('');
+      }
+      if (wDiv) {
+        wDiv.innerHTML = appState.whitelist.map((x) => `<button type="button" data-bin="${esc(x)}" class="wl-choice rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[11px] text-emerald-300 hover:bg-emerald-500/20">${esc(x)}</button>`).join('');
+        wDiv.querySelectorAll('.wl-choice').forEach((b) => {
+          b.addEventListener('click', () => {
+            document.getElementById('wlBinInput').value = b.dataset.bin;
+          });
+        });
+      }
+    }
+
+    function renderCliCards() {
+      const grid = document.getElementById('cliCardsGrid');
+      if (!grid) return;
+      grid.innerHTML = cliSnippets.map((item, idx) => `
+        <div class="flex flex-col justify-between rounded-xl border border-slate-800 bg-slate-950/90 p-4">
+          <div>
+            <h3 class="font-mono text-xs font-bold text-cyan-300">${esc(item.title)}</h3>
+            <p class="mt-1 text-xs text-slate-400">${esc(item.desc)}</p>
+            <pre class="mt-3 overflow-x-auto rounded-lg bg-slate-900 p-2.5 font-mono text-[11px] text-slate-200">${esc(item.cmd)}</pre>
+          </div>
+          <button type="button" data-cmd-idx="${idx}" class="copy-cmd-btn mt-3 self-start rounded-lg border border-slate-700 bg-slate-800 px-3 py-1 font-mono text-[11px] text-cyan-200 hover:border-cyan-500/40 hover:bg-slate-700">
+            Copy Command
+          </button>
+        </div>
+      `).join('');
+
+      grid.querySelectorAll('.copy-cmd-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const cmd = cliSnippets[Number(btn.dataset.cmdIdx)].cmd;
+          const ta = document.createElement('textarea');
+          ta.value = cmd;
+          document.body.appendChild(ta);
+          ta.select();
+          try {
+            document.execCommand('copy');
+            toast('Copied CLI command to clipboard.', 'success');
+          } catch (_) {
+            toast('Copy failed in browser context.', 'warn');
+          }
+          ta.remove();
+        });
+      });
+    }
+
+    function renderKpis() {
+      const flagged = appState.processes.filter((p) => evaluateRules(p, false).flagged).length;
+      const special = appState.processes.filter((p) => p.state.startsWith('Z') || p.state.startsWith('T') || p.state.startsWith('t')).length;
+      const peak = appState.processes.reduce((m, p) => Math.max(m, p.cpu), 0);
+
+      document.getElementById('kpiProcs').textContent = String(appState.processes.length);
+      document.getElementById('kpiFlagged').textContent = String(flagged);
+      document.getElementById('kpiSpecial').textContent = String(special);
+      document.getElementById('kpiPeakCpu').textContent = `${peak.toFixed(1)}%`;
+      document.getElementById('kpiCpuNote').textContent = `Threshold: ${appState.thresholds.CPU_THRESHOLD}%`;
+      document.getElementById('kpiFifo').textContent = String(appState.fifoQueue.length);
+      document.getElementById('kpiLogs').textContent = String(appState.logs.length);
+    }
+
+    function switchTab(name) {
+      appState.activeTab = name;
+      document.querySelectorAll('.tab-panel').forEach((sec) => {
+        sec.classList.toggle('hidden', sec.id !== `panel-${name}`);
+      });
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        const active = btn.dataset.tab === name;
+        btn.classList.toggle('border-cyan-500/50', active);
+        btn.classList.toggle('bg-cyan-500/15', active);
+        btn.classList.toggle('text-cyan-200', active);
+        btn.classList.toggle('font-semibold', active);
+        btn.classList.toggle('border-transparent', !active);
+        btn.classList.toggle('bg-slate-900/60', !active);
+        btn.classList.toggle('text-slate-400', !active);
+      });
+    }
+
+    function downloadTextFile(filename, content) {
+      const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function renderAll() {
+      renderProcessTable();
+      renderInspector();
+      renderRulesGrid();
+      syncControlSelect();
+      renderControlLists();
+      renderSchedulerTab();
+      renderFifo();
+      renderLogsAndReport();
+      renderCliCards();
+      renderKpis();
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      addLog('INFO', 'MAIN', 'Loaded Secure Linux Process Manager web dashboard');
+      addLog('INFO', 'MONITOR', 'Initial /proc snapshot synchronized');
+      pushFifo('READY: mkfifo named pipe listener initialized');
+
+      document.querySelectorAll('.tab-btn').forEach((b) => {
+        b.addEventListener('click', () => switchTab(b.dataset.tab));
+      });
+
+      document.getElementById('operatorSelect').addEventListener('change', (e) => {
+        appState.operator = e.target.value;
+        document.getElementById('sessionUserHost').textContent = `${appState.operator}@kali`;
+        addLog('INFO', 'AUTH', `Switched operator identity to ${appState.operator}`);
+        toast(`Operator switched to ${appState.operator}.`, 'info');
+      });
+
+      document.getElementById('toggleTelemetryBtn').addEventListener('click', () => {
+        appState.telemetryOn = !appState.telemetryOn;
+        document.getElementById('telemetryLabel').textContent = appState.telemetryOn ? 'Live Telemetry: ON' : 'Live Telemetry: PAUSED';
+        const dot = document.getElementById('telemetryDot');
+        dot.classList.toggle('animate-pulse', appState.telemetryOn);
+        dot.classList.toggle('bg-emerald-400', appState.telemetryOn);
+        dot.classList.toggle('bg-slate-500', !appState.telemetryOn);
+      });
+
+      document.getElementById('topScanBtn').addEventListener('click', () => {
+        switchTab('monitor');
+        runScan();
+      });
+      document.getElementById('runScanActionBtn').addEventListener('click', runScan);
+
+      // Anomaly injectors
+      document.getElementById('injectCpuBtn').addEventListener('click', () => injectTestProcess('cpu'));
+      document.getElementById('injectTmpBtn').addEventListener('click', () => injectTestProcess('tmp'));
+      document.getElementById('injectZombieBtn').addEventListener('click', () => injectTestProcess('zombie'));
+      document.getElementById('injectBurstBtn').addEventListener('click', () => injectTestProcess('burst'));
+
+      // Process filters & search
+      document.querySelectorAll('.pfilter-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          appState.procFilter = btn.dataset.pfilter;
+          document.querySelectorAll('.pfilter-btn').forEach((b) => {
+            const on = b === btn;
+            b.classList.toggle('border-cyan-500/40', on);
+            b.classList.toggle('bg-cyan-500/15', on);
+            b.classList.toggle('text-cyan-200', on);
+            b.classList.toggle('border-slate-700', !on);
+            b.classList.toggle('bg-slate-800/70', !on);
+            b.classList.toggle('text-slate-300', !on);
+          });
+          renderProcessTable();
+        });
+      });
+
+      document.getElementById('procSearch').addEventListener('input', (e) => {
+        appState.search = e.target.value;
+        renderProcessTable();
+      });
+
+      // Threshold sliders
+      const sliders = [
+        ['rngCpuThresh', 'lblCpuThresh', 'CPU_THRESHOLD', '%'],
+        ['rngCpuSamples', 'lblCpuSamples', 'CPU_SAMPLES', ''],
+        ['rngMemThresh', 'lblMemThresh', 'MEM_THRESHOLD', '%'],
+        ['rngMaxKids', 'lblMaxKids', 'MAX_CHILDREN', ''],
+        ['rngRepeatThresh', 'lblRepeatThresh', 'REPEAT_THRESHOLD', '']
+      ];
+      sliders.forEach(([rngId, lblId, key, unit]) => {
+        document.getElementById(rngId).addEventListener('input', (e) => {
+          const val = Number(e.target.value);
+          appState.thresholds[key] = val;
+          document.getElementById(lblId).textContent = `${val}${unit}`;
+          renderProcessTable();
+          renderInspector();
+          renderRulesGrid();
+          renderKpis();
+        });
+      });
+
+      document.getElementById('resetThreshBtn').addEventListener('click', () => {
+        appState.thresholds = { CPU_THRESHOLD: 75, CPU_SAMPLES: 2, MEM_THRESHOLD: 50, MAX_CHILDREN: 15, REPEAT_THRESHOLD: 3 };
+        document.getElementById('rngCpuThresh').value = 75;
+        document.getElementById('lblCpuThresh').textContent = '75%';
+        document.getElementById('rngCpuSamples').value = 2;
+        document.getElementById('lblCpuSamples').textContent = '2';
+        document.getElementById('rngMemThresh').value = 50;
+        document.getElementById('lblMemThresh').textContent = '50%';
+        document.getElementById('rngMaxKids').value = 15;
+        document.getElementById('lblMaxKids').textContent = '15';
+        document.getElementById('rngRepeatThresh').value = 3;
+        document.getElementById('lblRepeatThresh').textContent = '3';
+        renderAll();
+        toast('Thresholds reset to defaults.', 'info');
+      });
+
+      document.getElementById('openInControlBtn').addEventListener('click', () => {
+        syncControlSelect();
+        switchTab('control');
+      });
+
+      // Control actions
+      document.getElementById('ctrlKillBtn').addEventListener('click', () => {
+        const pid = Number(document.getElementById('ctrlPidSelect').value);
+        const sig = document.getElementById('ctrlSigSelect').value;
+        const proc = appState.processes.find((p) => p.pid === pid);
+        const auth = authorizeAction(proc);
+        const box = document.getElementById('ctrlStatusBox');
+        if (!auth.allowed) {
+          box.innerHTML = `<span class="font-semibold text-rose-400">BLOCKED:</span> ${esc(auth.reason)}`;
+          addLog('WARN', 'CONTROL', `${auth.reason} (signal=${sig})`);
+          toast(auth.reason, 'error');
+          return;
+        }
+        box.innerHTML = `<span class="text-cyan-300">Passed checks:</span> ${esc(auth.reason)} Confirm ${esc(sig)} in modal.`;
+        promptYes(
+          `Terminate PID ${proc.pid} (${proc.cmd})?`,
+          `Send ${sig} to PID ${proc.pid} (owner=${proc.user}) as operator '${appState.operator}'.`,
+          () => {
+            appState.processes = appState.processes.filter((x) => x.pid !== proc.pid);
+            if (appState.selectedPid === proc.pid && appState.processes[0]) {
+              appState.selectedPid = appState.processes[0].pid;
+            }
+            addLog('INFO', 'CONTROL', `Sent ${sig} to PID=${proc.pid} (${proc.cmd})`);
+            toast(`Terminated PID ${proc.pid} with ${sig}.`, 'success');
+            renderAll();
+          }
+        );
+      });
+
+      document.getElementById('ctrlReniceBtn').addEventListener('click', () => {
+        const pid = Number(document.getElementById('ctrlPidSelect').value);
+        const niceVal = Number(document.getElementById('ctrlNiceVal').value);
+        const proc = appState.processes.find((p) => p.pid === pid);
+        const auth = authorizeAction(proc);
+        const box = document.getElementById('ctrlStatusBox');
+        if (!auth.allowed) {
+          box.innerHTML = `<span class="font-semibold text-rose-400">BLOCKED:</span> ${esc(auth.reason)}`;
+          addLog('WARN', 'CONTROL', `${auth.reason} (renice=${niceVal})`);
+          toast(auth.reason, 'error');
+          return;
+        }
+        promptYes(
+          `Set nice=${niceVal} on PID ${proc.pid}?`,
+          `Change priority of ${proc.cmd} from nice=${proc.nice} to nice=${niceVal}.`,
+          () => {
+            proc.nice = niceVal;
+            addLog('INFO', 'CONTROL', `Reniced PID=${proc.pid} (${proc.cmd}) to nice=${niceVal}`);
+            toast(`PID ${proc.pid} nice value set to ${niceVal}.`, 'success');
+            renderAll();
+          }
+        );
+      });
+
+      function spawnWhitelisted(bin, args) {
+        const cleanBin = bin.trim();
+        const cleanArgs = args.trim();
+        if (!appState.whitelist.includes(cleanBin)) {
+          addLog('WARN', 'CONTROL', `Blocked non-whitelisted executable '${cleanBin}'`);
+          toast(`Blocked: '${cleanBin}' is not in whitelist.list.`, 'error');
+          return;
+        }
+        const pid = Math.max(7000, ...appState.processes.map((p) => p.pid)) + 1;
+        const cpuStress = cleanBin.includes('stress-ng') || cleanArgs.includes('--cpu');
+        appState.processes.push({
+          pid, ppid: 1420, user: appState.operator === 'root' ? 'root' : 'mustafa',
+          state: cpuStress ? 'R' : 'S', cpu: cpuStress ? 85.0 : 0.8, mem: cpuStress ? 5.2 : 0.7,
+          children: 0, nice: 0, exe: cleanBin, cmd: `${cleanBin} ${cleanArgs}`.trim(), bg: true, cpuHits: cpuStress ? 2 : 0
+        });
+        appState.selectedPid = pid;
+        addLog('INFO', 'CONTROL', `Started whitelisted binary '${cleanBin} ${cleanArgs}'.trim() (PID=${pid})`);
+        toast(`Started PID ${pid} from whitelist.`, 'success');
+        renderAll();
+      }
+
+      document.getElementById('wlStartBtn').addEventListener('click', () => {
+        spawnWhitelisted(document.getElementById('wlBinInput').value, document.getElementById('wlArgsInput').value);
+      });
+      document.getElementById('wlBlockTestBtn').addEventListener('click', () => {
+        spawnWhitelisted('/tmp/untrusted.sh', '--run');
+      });
+
+      // Confirm modal buttons
+      document.getElementById('confirmCancelBtn').addEventListener('click', closePrompt);
+      document.getElementById('confirmProceedBtn').addEventListener('click', () => {
+        const val = document.getElementById('confirmWordInput').value.trim().toUpperCase();
+        if (val !== 'YES') {
+          toast('Please type YES to confirm.', 'warn');
+          return;
+        }
+        const fn = appState.pendingAction;
+        closePrompt();
+        if (typeof fn === 'function') fn();
+      });
+
+      // Scheduler actions
+      document.getElementById('addProcRowBtn').addEventListener('click', () => {
+        const n = appState.workload.length + 1;
+        appState.workload.push({ pid: `P${n}`, arrival: n, burst: ((n * 2) % 6) + 2 });
+        renderSchedulerTab();
+      });
+      document.getElementById('recalcSchedBtn').addEventListener('click', () => {
+        renderSchedulerTab();
+        addLog('INFO', 'SCHED', `Simulated FCFS & Round Robin (q=${document.getElementById('quantumInput').value})`);
+        toast('Scheduling simulation updated.', 'success');
+      });
+      document.getElementById('quantumInput').addEventListener('change', renderSchedulerTab);
+
+      // Sync, IPC & Reports
+      document.getElementById('pushFifoBtn').addEventListener('click', () => {
+        pushFifo(document.getElementById('fifoPayloadInput').value);
+        toast('Message pushed to named pipe queue.', 'info');
+      });
+      document.getElementById('drainFifoBtn').addEventListener('click', () => {
+        if (appState.fifoQueue.length === 0) {
+          toast('FIFO queue is empty.', 'warn');
+          return;
+        }
+        const msg = appState.fifoQueue.shift();
+        addLog('ALERT', 'IPC', `Read from alerts.fifo: ${msg}`);
+        toast('Read & logged FIFO message.', 'success');
+        renderFifo();
+        renderKpis();
+      });
+      document.getElementById('simFlockContentionBtn').addEventListener('click', () => {
+        for (let i = 1; i <= 5; i++) {
+          addLog('INFO', 'FLOCK', `Serialized writer #${i} under exclusive lock`);
+        }
+        toast('5 concurrent writers logged with flock serialization.', 'success');
+      });
+
+      document.getElementById('dlTxtBtn').addEventListener('click', () => {
+        downloadTextFile(`spm_report_${Date.now()}.txt`, buildTxtReport());
+        addLog('INFO', 'REPORT', 'Downloaded TXT security report');
+        toast('Downloaded .TXT report.', 'success');
+      });
+
+      document.getElementById('dlJsonBtn').addEventListener('click', () => {
+        downloadTextFile(`spm_report_${Date.now()}.json`, buildJsonReport());
+        addLog('INFO', 'REPORT', 'Downloaded JSON security report');
+        toast('Downloaded .JSON report.', 'success');
+      });
+
+      document.getElementById('copyLogBtn').addEventListener('click', () => {
+        const ta = document.createElement('textarea');
+        ta.value = appState.logs.join('\n');
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          toast('Audit log copied.', 'success');
+        } catch (_) {
+          toast('Copy failed.', 'warn');
+        }
+        ta.remove();
+      });
+
+      document.getElementById('dlThresholdsBtn').addEventListener('click', () => {
+        const t = appState.thresholds;
+        const txt = `CPU_THRESHOLD=${t.CPU_THRESHOLD}\nCPU_SAMPLES=${t.CPU_SAMPLES}\nMEM_THRESHOLD=${t.MEM_THRESHOLD}\nMAX_CHILDREN=${t.MAX_CHILDREN}\nREPEAT_THRESHOLD=${t.REPEAT_THRESHOLD}\n`;
+        downloadTextFile('thresholds.conf', txt);
+        toast('Downloaded thresholds.conf.', 'success');
+      });
+
+      // Gentle live CPU jitter when telemetry is enabled
+      setInterval(() => {
+        if (!appState.telemetryOn) return;
+        appState.processes.forEach((p) => {
+          if (p.cpu > 15) {
+            const jitter = (Math.random() - 0.5) * 2.6;
+            p.cpu = Number(Math.max(10, Math.min(99.0, p.cpu + jitter)).toFixed(1));
+          }
+        });
+        if (appState.activeTab === 'monitor') {
+          renderProcessTable();
+          renderKpis();
+        }
+      }, 2400);
+
+      renderAll();
+    });
+  </script>
+</body>
+</html>
